@@ -1,6 +1,36 @@
 workflows:
   aliscanner-android:
     name: Ali Scanner APK
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      node: 20
+      java: 17
+    scripts:
+      - name: Find project (zip file or extracted files)
+        script: |
+          Z=$(ls *.zip 2>/dev/null | head -1 || true)
+          if [ -n "$Z" ]; then
+            mkdir -p _proj && unzip -q -o "$Z" -d _proj
+            P=$(dirname "$(find _proj -maxdepth 3 -name capacitor.config.json | head -1)")
+          else
+            P=.
+          fi
+          test -f "$P/capacitor.config.json" || { echo "capacitor.config.json not found"; exit 1; }
+          echo "PROJ=$P" >> $CM_ENV
+      - name: Build debug APK
+        script: |
+          cd "$PROJ"
+          npm install
+          npm run prep
+          npx cap add android
+          node patch.js
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+    artifacts:
+      - "**/outputs/apk/debug/*.apk"workflows:
+  aliscanner-android:
+    name: Ali Scanner APK
     instance_type: linux_x2
     max_build_duration: 40
     environment:
